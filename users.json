@@ -1,0 +1,72 @@
+{
+  "U870B276B": {
+    "userId": "U870B276B",
+    "role": "Doctor",
+    "fullName": "keerthana R",
+    "email": "keerthana123@gmail.com",
+    "mobile": "1234567890",
+    "dateOfBirth": "2026-08-26",
+    "passwordHash": "0841776bd9ba3b96aeced96487b3dae47236b58de5b80f8de237b461e055b349",
+    "additionalProfileData": {},
+    "createdAt": "2026-08-26T14:53:42.641554",
+    "specialization": "cardipo",
+    "licenseNumber": "awersrt",
+    "hospital": "rer"
+  },
+  "U617CDB9A": {
+    "userId": "U617CDB9A",
+    "role": "Doctor",
+    "fullName": "keerthana Rad",
+    "email": "keerthana12q3@gmail.com",
+    "mobile": "1234567890",
+    "dateOfBirth": "2026-08-26",
+    "passwordHash": "0841776bd9ba3b96aeced96487b3dae47236b58de5b80f8de237b461e055b349",
+    "additionalProfileData": {},
+    "createdAt": "2026-08-26T14:54:11.628932",
+    "specialization": "cardipo",
+    "licenseNumber": "awersrt",
+    "hospital": "rer"
+  },
+  "UBCD48A47": {
+    "userId": "UBCD48A47",
+    "role": "Patient",
+    "fullName": "keerthana Rathinam",
+    "email": "keerthana12345@gmail.com",
+    "mobile": "1234567890",
+    "dateOfBirth": "2026-08-26",
+    "passwordHash": "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5",
+    "additionalProfileData": {},
+    "createdAt": "2026-08-26T15:00:16.382115",
+    "gender": "Female",
+    "profilePhoto": null,
+    "patient_id": "MP3646D13F"
+  },
+  "U33BFB88C": {
+    "userId": "U33BFB88C",
+    "role": "Patient",
+    "fullName": "ragavi",
+    "email": "ragavi123@gmail.com",
+    "mobile": "1234567890",
+    "dateOfBirth": "2026-08-26",
+    "passwordHash": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4",
+    "additionalProfileData": {},
+    "createdAt": "2026-08-26T22:57:26.971957",
+    "gender": "Female",
+    "profilePhoto": null,
+    "patientId": "MP3F6432C9"
+  },
+  "UB624B8CA": {
+    "userId": "UB624B8CA",
+    "role": "Doctor",
+    "fullName": "raghav",
+    "email": "raghav321@gmail.com",
+    "mobile": "0987654321",
+    "dateOfBirth": "2026-08-10",
+    "passwordHash": "fe2592b42a727e977f055947385b709cc82b16b9a87f88c6abf3900d65d0cdc3",
+    "additionalProfileData": {},
+    "createdAt": "2026-08-26T23:00:25.288639",
+    "specialization": "cardio",
+    "licenseNumber": "awersrt",
+    "hospital": "rer"
+  }
+}

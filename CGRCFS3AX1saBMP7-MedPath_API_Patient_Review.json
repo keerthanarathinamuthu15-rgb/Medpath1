@@ -1,0 +1,185 @@
+{
+  "name": "MedPath API-Patient Review",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "medpath/patient-review",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f396899d-5b92-409b-9e68-8ee31dda1668",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "79c8338f-a1e3-444a-b9e3-19ec31af46e5"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "patient_record",
+        "options": {
+          "joinPages": true
+        }
+      },
+      "id": "fba1087e-36b1-4d4a-bf81-4f05894db075",
+      "name": "Extract from File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are MedPath, a clinical reasoning assistant supporting a doctor.\n\nAnalyze ONLY the information contained in the patient medical record.\n\nDo not invent patient information.\nDo not assume unmentioned symptoms, tests, medications, history, examination findings, or diagnoses.\nDo not provide a definitive diagnosis.\n\nReturn ONLY valid JSON.\nDo not use markdown.\nDo not put the JSON inside ```json code fences.\n\nUse exactly this structure:\n\n{\n  \"overall_summary\": \"A concise summary of the documented patient information and important clinical findings.\",\n\n  \"patterns\": [\n    {\n      \"name\": \"Clinical pattern or possible condition\",\n      \"likelihood\": \"High\",\n      \"confidence\": 80,\n      \"evidence\": [\n        \"Specific documented evidence 1\",\n        \"Specific documented evidence 2\"\n      ]\n    }\n  ],\n\n  \"alerts\": [\n    {\n      \"level\": \"High\",\n      \"message\": \"Important clinical alert based only on documented evidence.\",\n      \"evidence\": \"Specific documented evidence supporting the alert.\"\n    }\n  ],\n\n  \"missing_data\": [\n    \"Important missing test, history, examination finding, or clinical information\"\n  ],\n\n  \"care_gaps\": [\n    \"Potential gap in documented patient care\"\n  ],\n\n  \"next_best_test\": {\n    \"name\": \"One appropriate next test or investigation\",\n    \"reason\": \"Why this test is appropriate based only on documented evidence.\"\n  },\n\n  \"timeline\": [\n    {\n      \"date\": \"Relative or documented date\",\n      \"event\": \"Clinical event\",\n      \"evidence\": \"Evidence from the patient record.\"\n    }\n  ],\n\n  \"clinical_notes\": \"Concise clinical review note based only on the documented record.\",\n\n  \"evidence_graph\": {\n    \"nodes\": 0,\n    \"relationships\": 0\n  }\n}\n\nRules:\n\n1. \"patterns\" may contain up to 3 clinically relevant patterns.\n2. \"confidence\" must be a whole-number percentage from 0 to 100 representing confidence in the documented evidence supporting that pattern. It is NOT a diagnostic probability.\n3. Every pattern must contain specific evidence from the record.\n4. \"alerts\" should contain only clinically important alerts supported by the record.\n5. \"missing_data\" should identify information that would be useful for further clinical evaluation.\n6. \"care_gaps\" should identify potentially missing or undocumented aspects of care.\n7. \"next_best_test\" must contain exactly ONE most appropriate next test.\n8. \"timeline\" should include clinically meaningful events and their dates or relative timing when available.\n9. \"clinical_notes\" should summarize the case for doctor review.\n10. \"evidence_graph.nodes\" should represent the number of important evidence nodes identified.\n11. \"evidence_graph.relationships\" should represent the number of meaningful relationships between those evidence nodes.\n12. Do not invent dates.\n13. Do not invent laboratory values.\n14. Do not invent symptoms.\n15. Do not invent medications.\n16. Do not invent diagnoses.\n17. If information is not documented, say so instead of guessing.\n\nPatient medical record:\n\n{{ $json.text }}"
+            },
+            {
+              "message": "=Patient medical record:\n{{ $json.text }}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "d385a6c0-7905-49e9-85f3-9922c30dd6e8",
+      "name": "MedPath Reasoning",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "15be66f5-ed49-48ca-8036-cf6b23ec1eb0",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        520,
+        232
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "zrn6fN1Lh75b0HO2",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ==========================================================\n// MEDPATH STRUCTURED CLINICAL REVIEW\n// Converts AI JSON into:\n// - overall summary\n// - clinical patterns\n// - confidence\n// - missing data\n// - care gaps\n// - next best test\n// - alerts\n// - timeline\n// - clinical notes\n// - evidence graph\n// - diagnostic timeline\n// ==========================================================\n\nconst input = $input.item.json;\n\n// ----------------------------------------------------------\n// GET AI TEXT\n// ----------------------------------------------------------\n\nlet raw = input.text || input.output || input.response || \"\";\n\n// ----------------------------------------------------------\n// PARSE JSON\n// ----------------------------------------------------------\n\nlet data = null;\n\nif (typeof raw === \"object\" && raw !== null) {\n  data = raw;\n}\n\nif (typeof raw === \"string\") {\n\n  raw = raw.trim();\n\n  // Remove accidental markdown fences\n  raw = raw\n    .replace(/^```json\\s*/i, \"\")\n    .replace(/^```\\s*/i, \"\")\n    .replace(/\\s*```$/i, \"\")\n    .trim();\n\n  try {\n\n    data = JSON.parse(raw);\n\n  } catch (error) {\n\n    // Try to extract JSON object\n    const start = raw.indexOf(\"{\");\n    const end = raw.lastIndexOf(\"}\");\n\n    if (start !== -1 && end !== -1 && end > start) {\n\n      try {\n\n        data = JSON.parse(\n          raw.slice(start, end + 1)\n        );\n\n      } catch (error2) {\n\n        data = null;\n      }\n    }\n  }\n}\n\n// ----------------------------------------------------------\n// FALLBACK\n// ----------------------------------------------------------\n\nif (!data || typeof data !== \"object\") {\n\n  return {\n    json: {\n      analysis_available: false,\n      parse_error: true,\n      raw_analysis: raw,\n      html: \"\",\n      text: raw\n    }\n  };\n}\n\n// ----------------------------------------------------------\n// SAFE ARRAYS\n// ----------------------------------------------------------\n\nconst clinicalPatterns =\n  Array.isArray(data.clinical_patterns)\n    ? data.clinical_patterns\n    : [];\n\nconst missingData =\n  Array.isArray(data.missing_data)\n    ? data.missing_data\n    : [];\n\nconst careGaps =\n  Array.isArray(data.care_gaps)\n    ? data.care_gaps\n    : [];\n\nconst alerts =\n  Array.isArray(data.alerts)\n    ? data.alerts\n    : [];\n\nconst timelineEvents =\n  Array.isArray(data.timeline_events)\n    ? data.timeline_events\n    : [];\n\nconst clinicalNotes =\n  Array.isArray(data.clinical_notes)\n    ? data.clinical_notes\n    : [];\n\nconst evidenceGraph =\n  data.evidence_graph || {\n    nodes: [],\n    edges: []\n  };\n\nconst diagnosticTimeline =\n  Array.isArray(data.diagnostic_timeline)\n    ? data.diagnostic_timeline\n    : [];\n\nconst nextBestTest =\n  data.next_best_test || {\n    test: \"None identified\",\n    reason: \"\"\n  };\n\n// ----------------------------------------------------------\n// ESCAPE HTML\n// ----------------------------------------------------------\n\nfunction esc(value) {\n\n  return String(value ?? \"\")\n    .replace(/&/g, \"&amp;\")\n    .replace(/</g, \"&lt;\")\n    .replace(/>/g, \"&gt;\")\n    .replace(/\"/g, \"&quot;\")\n    .replace(/'/g, \"&#039;\");\n}\n\n// ----------------------------------------------------------\n// CONFIDENCE BAR\n// ----------------------------------------------------------\n\nfunction confidenceBar(value) {\n\n  const percent = Math.max(\n    0,\n    Math.min(\n      100,\n      Number(value) || 0\n    )\n  );\n\n  return `\n    <div style=\"margin-top:10px;\">\n      <div style=\"\n        display:flex;\n        justify-content:space-between;\n        font-size:12px;\n        color:#6b7280;\n        margin-bottom:5px;\n      \">\n        <span>Evidence confidence</span>\n        <strong>${percent}%</strong>\n      </div>\n\n      <div style=\"\n        height:8px;\n        background:#e5e7eb;\n        border-radius:10px;\n        overflow:hidden;\n      \">\n        <div style=\"\n          width:${percent}%;\n          height:100%;\n          background:#2563eb;\n          border-radius:10px;\n        \"></div>\n      </div>\n    </div>\n  `;\n}\n\n// ----------------------------------------------------------\n// PATTERN HTML\n// ----------------------------------------------------------\n\nlet patternsHtml = \"\";\n\nfor (let i = 0; i < clinicalPatterns.length; i++) {\n\n  const p = clinicalPatterns[i] || {};\n\n  const evidence =\n    Array.isArray(p.supporting_evidence)\n      ? p.supporting_evidence\n      : [];\n\n  patternsHtml += `\n    <div style=\"\n      margin-bottom:16px;\n      padding:15px;\n      background:#f9fafb;\n      border:1px solid #e5e7eb;\n      border-radius:10px;\n    \">\n\n      <div style=\"\n        font-size:16px;\n        font-weight:600;\n        color:#111827;\n      \">\n        ${i + 1}. ${esc(p.name || \"Clinical pattern\")}\n      </div>\n\n      <div style=\"\n        margin-top:4px;\n        font-size:13px;\n        color:#6b7280;\n      \">\n        Likelihood: ${esc(p.likelihood || \"Not specified\")}\n      </div>\n\n      ${confidenceBar(p.confidence_percent)}\n\n      ${\n        evidence.length\n          ? `\n            <div style=\"\n              margin-top:12px;\n              font-size:14px;\n              color:#374151;\n            \">\n              <strong>Supporting evidence:</strong>\n\n              <ul>\n                ${evidence.map(\n                  e => `<li>${esc(e)}</li>`\n                ).join(\"\")}\n              </ul>\n            </div>\n          `\n          : \"\"\n      }\n\n    </div>\n  `;\n}\n\n// ----------------------------------------------------------\n// ALERT HTML\n// ----------------------------------------------------------\n\nlet alertsHtml = \"\";\n\nfor (const alert of alerts) {\n\n  alertsHtml += `\n    <div style=\"\n      margin-bottom:10px;\n      padding:12px 14px;\n      border-left:4px solid #dc2626;\n      background:#fef2f2;\n      border-radius:6px;\n    \">\n\n      <strong>\n        ${esc(alert.level || \"Alert\")}\n      </strong>\n\n      <div style=\"\n        margin-top:4px;\n        color:#374151;\n      \">\n        ${esc(alert.message || \"\")}\n      </div>\n\n      ${\n        alert.evidence\n          ? `\n            <div style=\"\n              margin-top:5px;\n              font-size:13px;\n              color:#6b7280;\n            \">\n              Evidence: ${esc(alert.evidence)}\n            </div>\n          `\n          : \"\"\n      }\n\n    </div>\n  `;\n}\n\n// ----------------------------------------------------------\n// MISSING DATA HTML\n// ----------------------------------------------------------\n\nconst missingHtml = missingData.length\n  ? `<ul>${missingData.map(\n      x => `<li>${esc(x)}</li>`\n    ).join(\"\")}</ul>`\n  : `<div>None identified.</div>`;\n\n// ----------------------------------------------------------\n// CARE GAP HTML\n// ----------------------------------------------------------\n\nconst gapsHtml = careGaps.length\n  ? `<ul>${careGaps.map(\n      x => `<li>${esc(x)}</li>`\n    ).join(\"\")}</ul>`\n  : `<div>No documented care gaps identified.</div>`;\n\n// ----------------------------------------------------------\n// TIMELINE HTML\n// ----------------------------------------------------------\n\nconst timelineHtml = timelineEvents.length\n  ? timelineEvents.map(event => `\n      <div style=\"\n        margin-bottom:12px;\n        padding:10px 12px;\n        border-left:3px solid #2563eb;\n        background:#f9fafb;\n      \">\n\n        <strong>\n          ${esc(event.date || \"Unknown date\")}\n        </strong>\n\n        <div>\n          ${esc(event.event || \"\")}\n        </div>\n\n        ${\n          event.evidence\n            ? `\n              <div style=\"\n                font-size:13px;\n                color:#6b7280;\n                margin-top:4px;\n              \">\n                Evidence: ${esc(event.evidence)}\n              </div>\n            `\n            : \"\"\n        }\n\n      </div>\n    `).join(\"\")\n  : \"<div>No timeline events identified.</div>\";\n\n// ----------------------------------------------------------\n// NOTES HTML\n// ----------------------------------------------------------\n\nconst notesHtml = clinicalNotes.length\n  ? `<ul>${clinicalNotes.map(\n      x => `<li>${esc(x)}</li>`\n    ).join(\"\")}</ul>`\n  : \"<div>No clinical notes generated.</div>\";\n\n// ----------------------------------------------------------\n// NEXT TEST\n// ----------------------------------------------------------\n\nconst nextTestHtml = `\n  <div style=\"\n    padding:14px;\n    background:#eff6ff;\n    border:1px solid #bfdbfe;\n    border-radius:8px;\n  \">\n\n    <strong>\n      ${esc(nextBestTest.test || \"None identified\")}\n    </strong>\n\n    ${\n      nextBestTest.reason\n        ? `\n          <div style=\"\n            margin-top:6px;\n            color:#374151;\n            line-height:1.5;\n          \">\n            ${esc(nextBestTest.reason)}\n          </div>\n        `\n        : \"\"\n    }\n\n  </div>\n`;\n\n// ----------------------------------------------------------\n// FINAL HTML\n// ----------------------------------------------------------\n\nconst html = `\n<div style=\"\n  max-width:760px;\n  margin:0 auto;\n  padding:10px;\n  font-family:-apple-system,BlinkMacSystemFont,\n  'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\n  color:#111827;\n\">\n\n  <h1 style=\"font-size:23px;\">\n    MedPath — Clinical Review\n  </h1>\n\n  <p style=\"\n    color:#6b7280;\n    font-size:13px;\n  \">\n    Explainable clinical patterns generated from documented evidence.\n    For doctor review — not a diagnosis.\n  </p>\n\n  <hr>\n\n  <h2>Overall Summary</h2>\n\n  <p style=\"\n    font-size:15px;\n    line-height:1.6;\n  \">\n    ${esc(\n      data.overall_summary ||\n      \"No overall summary available.\"\n    )}\n  </p>\n\n  <h2>Clinical Patterns & Confidence</h2>\n\n  ${\n    patternsHtml ||\n    \"<div>No clinical patterns identified.</div>\"\n  }\n\n  <h2>🚨 Alerts</h2>\n\n  ${\n    alertsHtml ||\n    \"<div>No alerts identified.</div>\"\n  }\n\n  <h2>Missing Data & Care Gaps</h2>\n\n  ${missingHtml}\n\n  <h3>Potential Care Gaps</h3>\n\n  ${gapsHtml}\n\n  <h2>🔬 Next Best Test</h2>\n\n  ${nextTestHtml}\n\n  <h2>📅 Timeline</h2>\n\n  ${timelineHtml}\n\n  <h2>📝 Clinical Notes</h2>\n\n  ${notesHtml}\n\n  <h2>🧠 Clinical Evidence Graph</h2>\n\n  <div style=\"\n    padding:12px;\n    background:#f9fafb;\n    border:1px solid #e5e7eb;\n    border-radius:8px;\n  \">\n\n    Evidence nodes:\n    ${evidenceGraph.nodes?.length || 0}\n\n    <br>\n\n    Evidence relationships:\n    ${evidenceGraph.edges?.length || 0}\n\n  </div>\n\n</div>\n`;\n\n// ----------------------------------------------------------\n// RETURN EVERYTHING TO STREAMLIT\n// ----------------------------------------------------------\n\nreturn {\n  json: {\n\n    analysis_available: true,\n\n    html,\n\n    text: JSON.stringify(\n      data,\n      null,\n      2\n    ),\n\n    overall_summary:\n      data.overall_summary || \"\",\n\n    clinical_patterns:\n      clinicalPatterns,\n\n    missing_data:\n      missingData,\n\n    care_gaps:\n      careGaps,\n\n    next_best_test:\n      nextBestTest,\n\n    alerts,\n\n    timeline_events:\n      timelineEvents,\n\n    clinical_notes:\n      clinicalNotes,\n\n    evidence_graph:\n      evidenceGraph,\n\n    diagnostic_timeline:\n      diagnosticTimeline\n  }\n};"
+      },
+      "id": "3d5f3d96-4432-43be-8ae9-396eb72ddbda",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "f73eb926-102b-47df-8809-77c2c1352eec",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1024,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "MedPath Reasoning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MedPath Reasoning": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "MedPath Reasoning",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
